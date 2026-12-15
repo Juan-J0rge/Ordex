@@ -1,0 +1,9 @@
+target/
+.idea/
+*.iml
+.vscode/
+.env
+.mvn/wrapper/maven-wrapper.jar
+terraform/.terraform/
+terraform/*.tfstate*
+terraform/terraform.tfvars

@@ -1,0 +1,4 @@
+subscription_id = "00000000-0000-0000-0000-000000000000"
+environment     = "dev"
+location        = "brazilsouth"
+app_image       = "mcr.microsoft.com/k8se/quickstart:latest" # troque pela imagem do ORDEX após o push ao ACR

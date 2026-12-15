@@ -1,0 +1,46 @@
+### Variáveis
+@host = http://localhost:8090
+
+### Criar pedido
+POST {{host}}/api/v1/orders
+Content-Type: application/json
+Idempotency-Key: pedido-0001
+
+{
+  "customerName": "Ana Souza",
+  "customerEmail": "ana@example.com",
+  "items": [
+    { "sku": "NOTEBOOK-14", "quantity": 1, "unitPrice": 4500.00 },
+    { "sku": "MOUSE-USB", "quantity": 2, "unitPrice": 49.90 }
+  ]
+}
+
+### Consultar por ID (troque pelo id retornado)
+GET {{host}}/api/v1/orders/00000000-0000-0000-0000-000000000000
+
+### Listar com paginação e filtro
+GET {{host}}/api/v1/orders?status=CONFIRMED&page=0&size=10
+
+### Atualizar status (transição validada)
+PATCH {{host}}/api/v1/orders/00000000-0000-0000-0000-000000000000/status
+Content-Type: application/json
+
+{ "status": "CANCELLED" }
+
+### Cancelar
+POST {{host}}/api/v1/orders/00000000-0000-0000-0000-000000000000/cancel
+
+### Simular falha de processamento (SKU com prefixo FAIL- => retry => DLQ => FAILED)
+POST {{host}}/api/v1/orders
+Content-Type: application/json
+
+{
+  "customerName": "Teste DLQ",
+  "customerEmail": "dlq@example.com",
+  "items": [ { "sku": "FAIL-001", "quantity": 1, "unitPrice": 10.00 } ]
+}
+
+### OpenAPI / Health
+GET {{host}}/q/openapi
+###
+GET {{host}}/q/health

@@ -1,0 +1,84 @@
+# ORDEX (Quarkus) — ambiente local completo.
+#   docker compose up --build        (funciona sem .env; para trocar senhas: cp .env.example .env)
+#
+# Portas do host escolhidas para NÃO colidir com o PayFlow (3000, 5432, 5672, 6379, 8081-8085, 15672),
+# então os dois projetos podem rodar ao mesmo tempo. Tudo é configurável pelo .env.
+#   API/Swagger ......... http://localhost:8090   (ORDEX_HTTP_PORT)
+#   RabbitMQ UI ......... http://localhost:15673  (ORDEX_RABBITMQ_UI_PORT)
+#   PostgreSQL .......... localhost:5434          (ORDEX_POSTGRES_PORT)
+name: ordex
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ordex
+      POSTGRES_USER: ${ORDEX_DB_USER:-ordex}
+      POSTGRES_PASSWORD: ${ORDEX_DB_PASSWORD:-ordex}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${ORDEX_POSTGRES_PORT:-5434}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${ORDEX_DB_USER:-ordex} -d ordex"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${ORDEX_RABBITMQ_USER:-ordex}
+      RABBITMQ_DEFAULT_PASS: ${ORDEX_RABBITMQ_PASSWORD:-ordex}
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    ports:
+      - "127.0.0.1:${ORDEX_RABBITMQ_UI_PORT:-15673}:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  ordex:
+    build: .
+    image: ordex/ordex:local
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    environment:
+      ORDEX_DB_URL: jdbc:postgresql://postgres:5432/ordex
+      ORDEX_DB_USER: ${ORDEX_DB_USER:-ordex}
+      ORDEX_DB_PASSWORD: ${ORDEX_DB_PASSWORD:-ordex}
+      ORDEX_RABBITMQ_HOST: rabbitmq
+      ORDEX_RABBITMQ_USER: ${ORDEX_RABBITMQ_USER:-ordex}
+      ORDEX_RABBITMQ_PASSWORD: ${ORDEX_RABBITMQ_PASSWORD:-ordex}
+      ORDEX_REDIS_URL: redis://redis:6379
+      TZ: UTC
+    ports:
+      - "${ORDEX_HTTP_PORT:-8090}:8080"
+    healthcheck:
+      # A imagem JRE não tem curl/wget; testa a porta via bash.
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+
+volumes:
+  pgdata:
+  rabbitmq-data:
